@@ -6,8 +6,8 @@ Only the latest release of npm-install-audit receives fixes. Please check that y
 
 | Version | Supported |
 | ------- | --------- |
-| 1.9.x   | Yes       |
-| < 1.9   | No        |
+| 1.10.x  | Yes       |
+| < 1.10  | No        |
 
 ## Reporting a vulnerability
 
