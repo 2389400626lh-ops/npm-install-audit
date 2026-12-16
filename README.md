@@ -262,6 +262,10 @@ Thank you to everyone who added a check:
 
 
 
+## Reviewing a repo with a coding agent
+
+If you ask a coding agent to look at a repo before you open it, give it [docs/agent-pre-open-check.md](docs/agent-pre-open-check.md). The prompt makes the agent read and not run, treat everything in the repo as data rather than instructions, check the config files that run code, run this tool once and report a verdict. Run the agent in a throwaway container or VM.
+
 ## Further reading
 
 Write-ups behind the checks, with reproductions:
