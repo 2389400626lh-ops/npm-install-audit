@@ -20,7 +20,7 @@ No dependencies. No network. Read only. Tested on Linux, Windows and macOS with 
 
 The name is literal: audit the install path of an unfamiliar repo before you run npm install.
 
-**Latest release, 1.9.0:** seven new checks from outside contributors: Corepack `packageManager` URLs, non-registry lockfile URLs, `.npmrc` `git`/`browser`/`editor` pointing into the project, Yarn plugins, git hook managers, MCP server commands and mise hooks (thanks @NikolasPavlouCy, @Beehtrix, @victorvlr and @MD-IRFAN-RAJ). Every version is in the [changelog](#changelog).
+**Latest release, 1.10.0:** two new checks from outside contributors: Claude Code hook commands in `.claude/settings.json` and `.claude/settings.local.json`, and npm `allow-git` and Yarn `approvedGitRepositories` that let git dependencies through (thanks @Furox-Art and @ryzetv7505). Every version is in the [changelog](#changelog).
 
 We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)), and a note that `--ignore-scripts` does not stop a git dependency's `prepare` script on npm 10 ([#3116](https://github.com/OWASP/CheatSheetSeries/pull/3116)).
 
@@ -40,7 +40,7 @@ You got a take-home test from a recruiter, or a stranger asked you to "just run 
 ## Quick start
 
 ```sh
-npx npm-install-audit@1.9.0 /path/to/repo
+npx npm-install-audit@1.10.0 /path/to/repo
 ```
 
 ### Try it without installing dependencies
@@ -71,7 +71,7 @@ scanner before trusting it; scanning is not a substitute for isolation.
 If you choose the npm package instead, run this from a trusted directory too:
 
 ```sh
-npx npm-install-audit@1.9.0 /absolute/path/to/take-home-task
+npx npm-install-audit@1.10.0 /absolute/path/to/take-home-task
 ```
 
 Unlike the standalone scan, `npx` may download and execute the scanner package.
@@ -85,7 +85,7 @@ for a short review workflow you can share with a colleague or hiring team.
 In GitHub Actions, add one step after checkout and before any install step (details in [GitHub Action](#github-action)):
 
 ```yaml
-- uses: cryptostrapon/npm-install-audit@v1.9.0
+- uses: cryptostrapon/npm-install-audit@v1.10.0
 ```
 
 Or without npm, as a single file:
@@ -136,7 +136,7 @@ Run the same check in a workflow, for example on a pull request from someone you
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: cryptostrapon/npm-install-audit@v1.9.0
+- uses: cryptostrapon/npm-install-audit@v1.10.0
   with:
     path: .                  # folder to check
     fail-on-findings: true   # set to false to only report
@@ -191,6 +191,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
+- **1.10.0:** flags Claude Code hook commands in `.claude/settings.json` and `.claude/settings.local.json`, printing only the event and the command name and skipping `NAME=value` assignments, quoted ones included (#62, #63, thanks @Furox-Art); flags npm `allow-git` in `.npmrc` (unless `none`) and Yarn `approvedGitRepositories` in `.yarnrc.yml`, with credentials in URLs masked (#40, #54, thanks @ryzetv7505). ESLint now runs in CI (#48), and the publish workflow is pinned to commit SHAs on Node 24.
 - **1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy), non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix), `.npmrc` `git`, `browser` or `editor` set to a file inside the project (#38, #55, thanks @Beehtrix), git hooks set up by Husky, lefthook and simple-git-hooks (#50, #52, thanks @victorvlr), MCP server commands in `.cursor/mcp.json`, `.vscode/mcp.json` and `mcp.json` (#44, #53, thanks @victorvlr), Yarn `plugins` in `.yarnrc.yml` (#37, #56, thanks @Beehtrix), and mise `[hooks]` and `_.source` / `_.file` under `[env]` (#49, #51, thanks @MD-IRFAN-RAJ).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
 - **1.7.0:** flags npm 12 extension files and `extension-file` in `.npmrc` (npm/cli#10304), dev container lifecycle commands (`initializeCommand`, `onCreateCommand`, `updateContentCommand`, `postCreateCommand`, `postStartCommand`, `postAttachCommand`), Bun `preload` and `test.preload`, Bun registries and credentials in `bunfig.toml`, and `trustedDependencies` in `package.json`. Credentials are never printed.
@@ -256,6 +257,8 @@ Thank you to everyone who added a check:
 | <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json`; `.npmrc` `git`, `browser` and `editor` pointing into the project; Yarn plugins in `.yarnrc.yml` (1.9.0) |
 | <a href="https://github.com/victorvlr"><img src="https://github.com/victorvlr.png?size=48" width="48" alt="@victorvlr"></a> | [@victorvlr](https://github.com/victorvlr): git hook managers (Husky, lefthook, simple-git-hooks) and MCP server commands in editor config (1.9.0) |
 | <a href="https://github.com/MD-IRFAN-RAJ"><img src="https://github.com/MD-IRFAN-RAJ.png?size=48" width="48" alt="@MD-IRFAN-RAJ"></a> | [@MD-IRFAN-RAJ](https://github.com/MD-IRFAN-RAJ): mise configurations that run hooks or source files (1.9.0) |
+| <a href="https://github.com/Furox-Art"><img src="https://github.com/Furox-Art.png?size=48" width="48" alt="@Furox-Art"></a> | [@Furox-Art](https://github.com/Furox-Art): Claude Code hook commands in `.claude` settings (1.10.0) |
+| <a href="https://github.com/ryzetv7505"><img src="https://github.com/ryzetv7505.png?size=48" width="48" alt="@ryzetv7505"></a> | [@ryzetv7505](https://github.com/ryzetv7505): npm `allow-git` and Yarn `approvedGitRepositories` (1.10.0) |
 
 
 
