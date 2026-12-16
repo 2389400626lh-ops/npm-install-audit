@@ -26,7 +26,7 @@ function readSmall(file, max) {
   }
 }
 
-if (process.argv.includes("--version")) { console.log("npm-install-audit 1.9.0"); process.exit(0); }
+if (process.argv.includes("--version")) { console.log("npm-install-audit 1.10.0"); process.exit(0); }
 
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
