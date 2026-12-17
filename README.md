@@ -174,6 +174,7 @@ The step fails when anything is flagged and sets the `findings` output to the nu
 - `plugins` in `.yarnrc.yml`, which Yarn loads on every command before any install: a `path` inside the project runs a project file, and a `spec` URL fetches the plugin (many legitimate Yarn projects commit plugins)
 - `allow-git` in `.npmrc` (when not set to `none`) and `approvedGitRepositories` in `.yarnrc.yml`, which permit git dependencies that can run `prepare` or `prepack` on install even when scripts are turned off in some package manager versions
 - a `packageManager` field in `package.json` that points [Corepack](https://nodejs.org/api/corepack.html) at a URL or a `file:` path, which Corepack fetches and runs when `COREPACK_ENABLE_UNSAFE_CUSTOM_URLS=1` is set
+- pnpm settings that approve dependency build scripts: `dangerouslyAllowAllBuilds`, `allowBuilds` entries set to `true`, and the legacy `onlyBuiltDependencies` setting in `pnpm-workspace.yaml` or `package.json`
 
 ## Before any git command
 

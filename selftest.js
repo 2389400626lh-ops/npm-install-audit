@@ -119,6 +119,51 @@ write("pnpm-empty/.pnpmfile.cjs", "");
 write("pnpm-lookalike/pnpmfile.cjs", 'module.exports = {};\n');
 write("pnpm-lookalike/.pnpmfile.cjs/index.js", 'module.exports = {};\n');
 
+// pnpm build-script approval settings
+write(
+  "pnpm-dangerous/pnpm-workspace.yaml",
+  "dangerouslyAllowAllBuilds: true\n",
+);
+
+write(
+  "pnpm-allow/pnpm-workspace.yaml",
+  "allowBuilds:\n  esbuild: true\n  sharp: false\n",
+);
+
+write(
+  "pnpm-legacy-yaml/pnpm-workspace.yaml",
+  "onlyBuiltDependencies:\n  - esbuild\n  - sharp\n",
+);
+
+write(
+  "pnpm-legacy-yaml-unindented/pnpm-workspace.yaml",
+  "onlyBuiltDependencies:\n- esbuild\n- sharp\n",
+);
+
+write(
+  "pnpm-allow-quoted-colon/pnpm-workspace.yaml",
+  'allowBuilds:\n  "@scope/package:variant": true\n',
+);
+
+// A git URL key with a token must never be printed.
+write(
+  "pnpm-allow-token/pnpm-workspace.yaml",
+  "allowBuilds:\n  'foo@git+https://user:SECRETTOKEN123@github.com/org/foo.git': true\n",
+);
+
+write(
+  "pnpm-legacy-package/package.json",
+  JSON.stringify({
+    name: "pnpm-legacy-package",
+    pnpm: { onlyBuiltDependencies: ["esbuild", "sharp"] },
+  }),
+);
+
+write(
+  "pnpm-clean/pnpm-workspace.yaml",
+  "allowBuilds:\n  esbuild: false\n  sharp: false\n",
+);
+
 // Non-registry dependency fixtures (PR #4 feature)
 write(
   "git-dep/package.json",
@@ -619,6 +664,81 @@ const pnpmFindings = JSON.parse(pnpmJson.stdout);
 check("--json pnpm hook exits 1", pnpmJson.status === 1);
 check("--json includes pnpm hook finding", pnpmFindings.length === 1 && pnpmFindings[0].file === ".pnpmfile.cjs" && /pnpm hook file/.test(pnpmFindings[0].rule));
 check("--json does not execute the pnpm hook file", !fs.existsSync(pnpmMarker));
+
+const pnpmDangerous = run(path.join(tmp, "pnpm-dangerous"));
+check(
+  "flags dangerouslyAllowAllBuilds",
+  pnpmDangerous.status === 1 &&
+    /dangerouslyAllowAllBuilds=true/.test(pnpmDangerous.stdout),
+);
+
+const pnpmAllow = run(path.join(tmp, "pnpm-allow"));
+check(
+  "flags allowBuilds true entry",
+  pnpmAllow.status === 1 &&
+    /allowBuilds approves dependency build scripts for esbuild/.test(
+      pnpmAllow.stdout,
+    ),
+);
+check(
+  "does not flag allowBuilds false entry",
+  !/for sharp/.test(pnpmAllow.stdout),
+);
+
+const pnpmLegacyYaml = run(path.join(tmp, "pnpm-legacy-yaml"));
+check(
+  "flags legacy onlyBuiltDependencies in YAML",
+  pnpmLegacyYaml.status === 1 &&
+    /onlyBuiltDependencies uses the legacy pnpm build-script approval setting/.test(
+      pnpmLegacyYaml.stdout,
+    ),
+);
+
+const pnpmLegacyYamlUnindented = run(
+  path.join(tmp, "pnpm-legacy-yaml-unindented"),
+);
+check(
+  "flags unindented legacy onlyBuiltDependencies YAML sequence",
+  pnpmLegacyYamlUnindented.status === 1 &&
+    /onlyBuiltDependencies uses the legacy pnpm build-script approval setting/.test(
+      pnpmLegacyYamlUnindented.stdout,
+    ),
+);
+
+const pnpmAllowQuotedColon = run(
+  path.join(tmp, "pnpm-allow-quoted-colon"),
+);
+check(
+  "parses quoted allowBuilds package keys containing colons",
+  pnpmAllowQuotedColon.status === 1 &&
+    /allowBuilds approves dependency build scripts for @scope\/package:variant/.test(
+      pnpmAllowQuotedColon.stdout,
+    ),
+);
+
+const pnpmAllowToken = run(path.join(tmp, "pnpm-allow-token"));
+check(
+  "masks credentials in allowBuilds keys",
+  pnpmAllowToken.status === 1 &&
+    /allowBuilds approves dependency build scripts for foo@git\+https:\/\/\*\*\*@github\.com/.test(
+      pnpmAllowToken.stdout,
+    ) &&
+    !/SECRETTOKEN123/.test(String(pnpmAllowToken.stdout) + String(pnpmAllowToken.stderr)),
+);
+
+const pnpmLegacyPackage = run(path.join(tmp, "pnpm-legacy-package"));
+check(
+  "flags legacy pnpm.onlyBuiltDependencies in package.json",
+  pnpmLegacyPackage.status === 1 &&
+    /pnpm\.onlyBuiltDependencies allows build scripts/.test(
+      pnpmLegacyPackage.stdout,
+    ),
+);
+
+check(
+  "ignores pnpm workspace with only false allowBuilds entries",
+  run(path.join(tmp, "pnpm-clean")).status === 0,
+);
 
 const jsonClean = run(path.join(tmp, "clean"), ["--json"]);
 check("--json clean exits 0", jsonClean.status === 0);

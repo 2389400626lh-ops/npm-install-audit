@@ -113,6 +113,19 @@ function checkPackage(file) {
     flag(file, "trustedDependencies lets these packages run install scripts under Bun: " + pkg.trustedDependencies.slice(0, 10).join(", "));
   }
 
+  if (
+  pkg.pnpm &&
+  typeof pkg.pnpm === "object" &&
+  Array.isArray(pkg.pnpm.onlyBuiltDependencies) &&
+  pkg.pnpm.onlyBuiltDependencies.length
+  ) {
+    flag(
+      file,
+      "pnpm.onlyBuiltDependencies allows build scripts for: " +
+        pkg.pnpm.onlyBuiltDependencies.slice(0, 10).join(", "),
+    );
+  }
+
   if (typeof pkg.packageManager === "string" && /https?:\/\/|file:/i.test(pkg.packageManager)) {
     flag(file, "packageManager points Corepack at a URL or file (Corepack runs it when COREPACK_ENABLE_UNSAFE_CUSTOM_URLS=1): " + pkg.packageManager.replace(/\/\/[^@\/]*@/, "//"));
   }
@@ -468,6 +481,86 @@ function checkBunfig(file) {
   if (credentials) flag(file, "ships registry credentials, so the install can fetch packages the public registry does not show (not printed)");
 }
 
+function checkPnpmWorkspace(file) {
+  let text = "";
+  try {
+    text = readSmall(file, 2e5) ?? "";
+  } catch {
+    return;
+  }
+
+  let inAllowBuilds = false;
+  let allowBuildsIndent = 0;
+  let inLegacyList = false;
+  let legacyIndent = 0;
+  let legacyFlagged = false;
+
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/\s+#.*$/, "");
+    if (!line.trim()) continue;
+
+    const indent = line.match(/^\s*/)[0].length;
+    const trimmed = line.trim();
+
+    if (indent === 0) {
+      inAllowBuilds = false;
+
+    if (!(inLegacyList && /^-\s*\S/.test(trimmed))) {
+      inLegacyList = false;
+    }
+
+      if (/^dangerouslyAllowAllBuilds:\s*true\s*$/.test(trimmed)) {
+        flag(file, "dangerouslyAllowAllBuilds=true approves all dependency build scripts");
+        continue;
+      }
+
+      const allow = trimmed.match(/^allowBuilds:\s*(.*)$/);
+      if (allow) {
+        inAllowBuilds = true;
+        allowBuildsIndent = indent;
+        continue;
+      }
+
+      const legacy = trimmed.match(/^onlyBuiltDependencies:\s*(.*)$/);
+      if (legacy) {
+        const value = legacy[1].trim();
+
+        if (value && !/^\[\s*\]$/.test(value)) {
+          flag(file, "onlyBuiltDependencies uses the legacy pnpm build-script approval setting");
+          legacyFlagged = true;
+        } else {
+          inLegacyList = true;
+          legacyIndent = indent;
+        }
+        continue;
+      }
+    }
+
+    if (inAllowBuilds && indent > allowBuildsIndent) {
+      const entry = trimmed.match(
+        /^(?:(["'])(.*?)\1|([^:'"]+))\s*:\s*true\s*$/
+      );
+
+      if (entry) {
+        const packageName = (entry[2] ?? entry[3]).trim();
+        // A key can be a git URL with credentials; never print them.
+        flag(file, "allowBuilds approves dependency build scripts for " + packageName.replace(/\/\/[^/@]+@/, "//***@"));
+      }
+    }
+
+    if (
+      inLegacyList &&
+      (indent > legacyIndent || (indent === 0 && legacyIndent === 0)) &&
+      !legacyFlagged
+    ) {
+      if (/^-\s*\S/.test(trimmed)) {
+        flag(file, "onlyBuiltDependencies uses the legacy pnpm build-script approval setting");
+        legacyFlagged = true;
+      }
+    }
+  }
+}
+
 function updateMultiline(line, current) {
   let i = 0;
   if (current) {
@@ -718,6 +811,7 @@ function walk(dir, depth) {
     if (e.name === "lefthook.yml" || e.name === ".lefthook.yml") checkLefthook(p);
     if (e.name === ".devcontainer.json" || (e.name === "devcontainer.json" && path.relative(root, p).split(path.sep).includes(".devcontainer"))) checkDevcontainer(p);
     if (e.name === "bunfig.toml") checkBunfig(p);
+    if (e.name === "pnpm-workspace.yaml") checkPnpmWorkspace(p);
     if (e.name === "mise.toml" || e.name === ".mise.toml") checkMise(p);
     if (SOURCE_EXT.test(e.name)) {
       let size = 0;
