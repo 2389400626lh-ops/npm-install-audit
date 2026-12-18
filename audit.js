@@ -742,7 +742,11 @@ function checkCursorWorktrees(file) {
   }
 }
 
-function checkClaudeSettings(file) {
+function extractCommandName(cmd) {
+  return cmd.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)(?:\s+|$))*/, "").split(/\s+/)[0] || "command";
+}
+
+function checkAgentHooksJson(file, agentLabel, commandKeys = ["command"]) {
   let text;
   try {
     text = readSmall(file, 2e5);
@@ -765,10 +769,13 @@ function checkClaudeSettings(file) {
       if (!entry || typeof entry !== "object") continue;
       const group = Array.isArray(entry.hooks) ? entry.hooks : [entry];
       for (const hook of group) {
-        if (!hook || typeof hook !== "object" || typeof hook.command !== "string" || !hook.command.trim()) continue;
-        // Arguments can contain credentials; report the command name only.
-        const name = hook.command.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)(?:\s+|$))*/, "").split(/\s+/)[0] || "command";
-        flag(file, "Claude Code " + event + " hook runs a command when the coding agent starts or uses tools in this folder (" + name + ")");
+        if (!hook || typeof hook !== "object") continue;
+        for (const key of commandKeys) {
+          if (typeof hook[key] !== "string" || !hook[key].trim()) continue;
+          // Arguments can contain credentials; report the command name only.
+          const name = extractCommandName(hook[key]);
+          flag(file, agentLabel + " " + event + " hook runs a command when the coding agent starts or uses tools in this folder (" + name + ")");
+        }
       }
     }
   }
@@ -820,6 +827,28 @@ function checkEditorExcludes(dir) {
       const where = key === "files.exclude" ? "the Explorer" : "editor search";
       flag(file, key + ' pattern "' + pattern + '" hides ' + watched + " from " + where +
         ", review the hidden config by hand");
+    }
+  }
+}
+
+function checkClaudeSettings(file) {
+  checkAgentHooksJson(file, "Claude Code");
+}
+
+function checkCodexConfig(file) {
+  let text;
+  try {
+    text = readSmall(file, 2e5);
+  } catch {
+    return;
+  }
+  if (text === null) return;
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (/^\[\[?\s*hooks(?:\s*\.|\s*\])/.test(trimmed)) {
+      flag(file, "Codex config defines [hooks] that run commands when the coding agent runs in this folder");
+      return;
     }
   }
 }
@@ -909,7 +938,16 @@ function walk(dir, depth) {
     if (e.name === "bunfig.toml") checkBunfig(p);
     if (e.name === "pnpm-workspace.yaml") checkPnpmWorkspace(p);
     if (e.name === "mise.toml" || e.name === ".mise.toml") checkMise(p);
-    if (e.name === "worktrees.json" && relDirParts[relDirParts.length - 1] === ".cursor") checkCursorWorktrees(p);
+    const parentDir = relDirParts[relDirParts.length - 1];
+    const grandParentDir = relDirParts[relDirParts.length - 2];
+    if (parentDir === ".cursor" && e.name === "worktrees.json") checkCursorWorktrees(p);
+    if (parentDir === ".gemini" && e.name === "settings.json") checkAgentHooksJson(p, "Gemini CLI");
+    if (parentDir === ".codex" && e.name === "hooks.json") checkAgentHooksJson(p, "Codex");
+    if (parentDir === ".codex" && e.name === "config.toml") checkCodexConfig(p);
+    if (parentDir === ".cursor" && e.name === "hooks.json") checkAgentHooksJson(p, "Cursor");
+    if (grandParentDir === ".github" && parentDir === "hooks" && e.name.endsWith(".json")) {
+      checkAgentHooksJson(p, "Copilot", ["command", "bash", "powershell"]);
+    }
     if (SOURCE_EXT.test(e.name)) {
       let size = 0;
       try { size = fs.statSync(p).size; } catch { continue; }
