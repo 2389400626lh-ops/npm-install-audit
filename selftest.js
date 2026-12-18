@@ -936,5 +936,15 @@ write("gyp-with-install/binding.gyp", '{"targets": []}\n');
 const gypWithInstall = JSON.parse(run(path.join(tmp, "gyp-with-install"), ["--json"]).stdout);
 check("does not report implicit binding.gyp rebuild when install script is already defined", gypWithInstall.some((f) => f.rule.includes("install hook runs")) && !gypWithInstall.some((f) => f.file === "binding.gyp"));
 
+// --json --summary opt-in wrapper
+const sumClean = run(path.join(tmp, "clean"), ["--json", "--summary"]);
+const sumCleanObj = JSON.parse(sumClean.stdout);
+check("--json --summary on clean project exits 0 with count 0 and version", sumClean.status === 0 && Array.isArray(sumCleanObj.findings) && sumCleanObj.findings.length === 0 && sumCleanObj.count === 0 && typeof sumCleanObj.version === "string" && sumCleanObj.version.length > 0);
+const sumBad = run(path.join(tmp, "bad"), ["--json", "--summary"]);
+const sumBadObj = JSON.parse(sumBad.stdout);
+check("--json --summary on bad project exits 1 with matching count", sumBad.status === 1 && Array.isArray(sumBadObj.findings) && sumBadObj.findings.length > 0 && sumBadObj.count === sumBadObj.findings.length && sumBadObj.version === sumCleanObj.version);
+const plainJsonBad = JSON.parse(run(path.join(tmp, "bad"), ["--json"]).stdout);
+check("default --json remains a plain array for backwards compatibility", Array.isArray(plainJsonBad) && plainJsonBad.length === sumBadObj.count);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(ok ? 0 : 1);
