@@ -45,7 +45,7 @@ try {
   process.exit(2);
 }
 
-const HOOKS = ["preinstall", "install", "postinstall", "prepare"];
+const HOOKS = ["preinstall", "install", "postinstall", "prepare", "prepublish"];
 const SKIP_DIRS = new Set([".git", "node_modules"]);
 
 const RISKY = [
@@ -115,6 +115,14 @@ function checkPackage(file) {
       flag(file, h + " hook runs: " + pkg.scripts[h]);
     }
   }
+
+  const gypFile = path.join(path.dirname(file), "binding.gyp");
+  const hasExplicitInstall = Boolean(pkg.scripts && (pkg.scripts.install || pkg.scripts.preinstall));
+  try {
+    if (!hasExplicitInstall && fs.statSync(gypFile).isFile()) {
+      flag(gypFile, "binding.gyp triggers a native node-gyp rebuild on npm install when no install or preinstall script is defined");
+    }
+  } catch {}
 
   if (Array.isArray(pkg.trustedDependencies) && pkg.trustedDependencies.length) {
     flag(file, "trustedDependencies lets these packages run install scripts under Bun: " + pkg.trustedDependencies.slice(0, 10).join(", "));

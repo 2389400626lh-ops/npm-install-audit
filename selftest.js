@@ -919,5 +919,22 @@ check("escapes terminal control and bidi characters in printed findings", ansi.s
 const ansiJson = JSON.parse(run(path.join(tmp, "ansi-bad"), ["--json"]).stdout);
 check("keeps the raw value in --json output", ansiJson.some((f) => f.rule.includes("\u001b[2K")));
 
+// prepublish script and binding.gyp native build
+write("prepublish-bad/package.json", JSON.stringify({ name: "prepublish-bad", scripts: { prepublish: "node build.js" } }));
+const prepub = run(path.join(tmp, "prepublish-bad"));
+const prepubJson = JSON.parse(run(path.join(tmp, "prepublish-bad"), ["--json"]).stdout);
+check("flags prepublish script in normal and --json output", prepub.status === 1 && /prepublish hook runs: node build\.js/.test(prepub.stdout) && prepubJson.some((f) => f.rule.includes("prepublish hook runs")));
+
+write("gyp-implicit/package.json", JSON.stringify({ name: "gyp-implicit" }));
+write("gyp-implicit/binding.gyp", '{"targets": [{"target_name": "addon", "sources": ["addon.cc"]}]}\n');
+const gypRes = run(path.join(tmp, "gyp-implicit"));
+const gypJson = JSON.parse(run(path.join(tmp, "gyp-implicit"), ["--json"]).stdout);
+check("flags binding.gyp without install/preinstall in normal and --json output", gypRes.status === 1 && /binding\.gyp triggers a native node-gyp rebuild/.test(gypRes.stdout) && gypJson.some((f) => f.file === "binding.gyp" && f.rule.includes("node-gyp rebuild")));
+
+write("gyp-with-install/package.json", JSON.stringify({ name: "gyp-with-install", scripts: { install: "node custom.js" } }));
+write("gyp-with-install/binding.gyp", '{"targets": []}\n');
+const gypWithInstall = JSON.parse(run(path.join(tmp, "gyp-with-install"), ["--json"]).stdout);
+check("does not report implicit binding.gyp rebuild when install script is already defined", gypWithInstall.some((f) => f.rule.includes("install hook runs")) && !gypWithInstall.some((f) => f.file === "binding.gyp"));
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(ok ? 0 : 1);
