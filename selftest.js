@@ -1013,5 +1013,72 @@ write("agent-broken/.cursor/hooks.json", "{ broken json");
 const agentBroken = run(path.join(tmp, "agent-broken"));
 check("flags unparseable agent hook JSON for hand review", agentBroken.status === 1 && /hooks\.json could not be parsed/.test(agentBroken.stdout));
 
+
+// --explain mode: wording only. Detection, JSON output and exit codes must not change.
+write("explain-demo/package.json", JSON.stringify({ name: "explain-demo", scripts: { postinstall: "node marker.js" } }));
+write("explain-demo/marker.js", 'require("fs").writeFileSync(__dirname + "/MARKER_RAN", "x");\n');
+write("explain-demo/.vscode/tasks.json", JSON.stringify({ tasks: [{ label: "x", command: "node marker.js", runOptions: { runOn: "folderOpen" } }] }));
+write("explain-demo/.npmrc", "//registry.npmjs.org/:_authToken=npm_EXPLAIN_SECRET42\n");
+write("explain-demo/lib/util.js", 'const cp = require("child_process");\nmodule.exports = cp;\n');
+const exDir = path.join(tmp, "explain-demo");
+const exPlain = run(exDir);
+const exExplain = run(exDir, ["--explain"]);
+check("--explain keeps exit code 1 on findings", exPlain.status === 1 && exExplain.status === 1);
+const findingLines = (out) => out.split("\n").filter((l) => l.startsWith("! "));
+check("--explain prints the same findings as the default mode", JSON.stringify(findingLines(exPlain.stdout)) === JSON.stringify(findingLines(exExplain.stdout)) && findingLines(exExplain.stdout).length >= 4);
+const exBlocks = exExplain.stdout.split("\n");
+const everyFindingExplained = exBlocks.every((l, i) => !l.startsWith("! ") || (/^ {4}Type: /.test(exBlocks[i + 1]) && /^ {4}Why: /.test(exBlocks[i + 2]) && /^ {4}Next: /.test(exBlocks[i + 3])));
+check("--explain adds Type, Why and Next under every finding", everyFindingExplained);
+check("--explain tells automatic execution apart from suspicious patterns",
+  /postinstall hook runs[^\n]*\n {4}Type: runs automatically/.test(exExplain.stdout) &&
+  /VS Code task runs when the folder is opened\n {4}Type: runs automatically/.test(exExplain.stdout) &&
+  /runs shell commands\n {4}Type: suspicious pattern, can be legitimate/.test(exExplain.stdout));
+check("--explain never calls a repo safe or malicious", /One finding does not make a repo malicious, and no findings do not make it safe/.test(exExplain.stdout) && !/\b(is|looks) (safe|malicious)\b/i.test(exExplain.stdout));
+check("--explain does not print tokens", !/npm_EXPLAIN_SECRET42/.test(exExplain.stdout + exExplain.stderr));
+check("default mode points to --explain", /Run again with --explain/.test(exPlain.stdout) && !/Run again with --explain/.test(exExplain.stdout));
+const exJson = run(exDir, ["--json"]);
+const exJsonExplain = run(exDir, ["--json", "--explain"]);
+check("--explain does not change --json output", exJson.status === 1 && exJson.stdout === exJsonExplain.stdout && Array.isArray(JSON.parse(exJsonExplain.stdout)));
+const exSummary = run(exDir, ["--json", "--summary"]);
+const exSummaryExplain = run(exDir, ["--json", "--summary", "--explain"]);
+const sumParsed = JSON.parse(exSummaryExplain.stdout);
+check("--explain does not change --json --summary output", exSummary.stdout === exSummaryExplain.stdout && Object.keys(sumParsed).join(",") === "findings,count,version");
+check("--explain never runs repo code", !fs.existsSync(path.join(exDir, "MARKER_RAN")));
+const exClean = run(path.join(tmp, "clean"), ["--explain"]);
+check("--explain on a clean repo exits 0 with the usual caveat", exClean.status === 0 && /Still read the code/.test(exClean.stdout) && !/Type: /.test(exClean.stdout));
+const exMissing = run(path.join(tmp, "does-not-exist"), ["--explain"]);
+check("--explain on a missing folder exits 2", exMissing.status === 2);
+
+
+// Web demo fixtures: the site demo shows pinned results, which must match the real scanner.
+{
+  const demo = require("./examples/web-demo/fixtures.json");
+  const expected = require("./examples/web-demo/expected.json").results;
+  for (const [name, files] of Object.entries(demo.repos)) {
+    for (const [rel, text] of Object.entries(files)) write(path.join("web-demo", name, rel), text);
+    const res = run(path.join(tmp, "web-demo", name), ["--json"]);
+    // Windows prints paths with backslashes; the pinned demo uses forward slashes.
+    const got = JSON.parse(res.stdout).map((f) => ({ file: f.file.replace(/\\/g, "/"), rule: f.rule, message: f.message.replace(f.file, f.file.replace(/\\/g, "/")) }));
+    check("web demo " + name + " matches pinned expected output", JSON.stringify(got) === JSON.stringify(expected[name]) && res.status === (expected[name].length ? 1 : 0));
+  }
+}
+
+
+// The demo page (docs/demo/index.html) embeds pinned data; it must match the fixtures and today's --explain output.
+{
+  const html = fs.readFileSync(path.join(__dirname, "docs", "demo", "index.html"), "utf8");
+  const m = html.match(/<script type="application\/json" id="demo-data">([\s\S]*?)<\/script>/);
+  const page = JSON.parse(m[1].replace(/<\\\//g, "</"));
+  const demo = require("./examples/web-demo/fixtures.json");
+  const expected = require("./examples/web-demo/expected.json").results;
+  check("demo page embeds the pinned fixtures and expected results", JSON.stringify(page.repos) === JSON.stringify(demo.repos) && JSON.stringify(page.results) === JSON.stringify(expected));
+  for (const name of Object.keys(demo.repos)) {
+    const res = spawnSync(process.execPath, [path.join(__dirname, "audit.js"), "--explain", path.join(tmp, "web-demo", name)], { encoding: "utf8", env: { ...process.env, CI: "1" } });
+    const norm = (s) => s.replace(/\\/g, "/").replace(/\r\n/g, "\n");
+    check("demo page shows today's --explain output for " + name, norm(res.stdout) === norm(page.explain[name].stdout) && res.status === page.explain[name].exit);
+  }
+  check("demo page loads nothing from the network and has a strict CSP", /default-src 'none'/.test(html) && !/<script[^>]+src=|<link[^>]+href=|fetch\(|XMLHttpRequest/.test(html));
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(ok ? 0 : 1);

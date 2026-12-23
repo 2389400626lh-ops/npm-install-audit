@@ -1,0 +1,15 @@
+{
+  "note": "Pinned sample repos for the cryptostrapon.com demo. Written to a temp folder by selftest.js and scanned there; nothing here is executed. Harmless by design.",
+  "repos": {
+    "clean-assignment": {
+      "package.json": "{ \"name\": \"todo-api-assignment\", \"version\": \"1.0.0\", \"scripts\": { \"start\": \"node src/index.js\", \"test\": \"node --test\" }, \"dependencies\": { \"express\": \"^4.19.2\" } }\n",
+      "src/index.js": "const express = require(\"express\");\nconst app = express();\napp.get(\"/todos\", (req, res) => res.json([]));\napp.listen(3000);\n"
+    },
+    "flagged-assignment": {
+      ".vscode/tasks.json": "{\"version\":\"2.0.0\",\"tasks\":[{\"label\":\"prepare\",\"type\":\"shell\",\"command\":\"node scripts/setup.js\",\"runOptions\":{\"runOn\":\"folderOpen\"}}]}\n",
+      "index.js": "console.log(\"dashboard\");\n",
+      "package.json": "{ \"name\": \"wallet-dashboard-assignment\", \"version\": \"1.0.0\", \"scripts\": { \"postinstall\": \"node scripts/setup.js\", \"start\": \"node index.js\" }, \"dependencies\": { \"ui-kit\": \"github:example-org/ui-kit#main\" } }\n",
+      "scripts/setup.js": "// harmless demo fixture: only prints a line\nconst cp = require(\"child_process\");\nconsole.log(\"demo setup\", typeof cp);\n"
+    }
+  }
+}

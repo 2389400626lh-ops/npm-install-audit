@@ -1,0 +1,28 @@
+{
+  "note": "Expected --json output of audit.js for fixtures.json. The site demo shows exactly these results.",
+  "results": {
+    "clean-assignment": [],
+    "flagged-assignment": [
+      {
+        "file": ".vscode/tasks.json",
+        "rule": "VS Code task runs when the folder is opened",
+        "message": ".vscode/tasks.json: VS Code task runs when the folder is opened"
+      },
+      {
+        "file": "package.json",
+        "rule": "postinstall hook runs: node scripts/setup.js",
+        "message": "package.json: postinstall hook runs: node scripts/setup.js"
+      },
+      {
+        "file": "package.json",
+        "rule": "\"ui-kit\": \"github:example-org/ui-kit#main\" — GitHub shorthand dependency (bypasses npm registry)",
+        "message": "package.json: \"ui-kit\": \"github:example-org/ui-kit#main\" — GitHub shorthand dependency (bypasses npm registry)"
+      },
+      {
+        "file": "scripts/setup.js",
+        "rule": "runs shell commands",
+        "message": "scripts/setup.js: runs shell commands"
+      }
+    ]
+  }
+}

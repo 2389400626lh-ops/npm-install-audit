@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // npm-install-audit: look before you run.
-// Usage: node audit.js [--json] [--version] ./some-repo
+// Usage: node audit.js [--json [--summary]] [--explain] [--version] ./some-repo
 // Read only, no network, no dependencies. A clean result is not proof of safety.
 const fs = require("fs");
 const path = require("path");
@@ -32,6 +32,7 @@ if (process.argv.includes("--version")) { console.log("npm-install-audit " + VER
 const args = process.argv.slice(2);
 const jsonMode = args.includes("--json");
 const summaryMode = args.includes("--summary");
+const explainMode = args.includes("--explain") && !jsonMode;
 const targetArg = args.find((a) => !a.startsWith("-")) || ".";
 
 let root;
@@ -95,11 +96,66 @@ const UNSAFE_TERMINAL_CHARS = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u2
 const safeText = (s) =>
   String(s).replace(UNSAFE_TERMINAL_CHARS, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 
+// --explain: plain-language context for each finding. Wording only; it does
+// not change detection, JSON output or exit codes. Order matters: first match wins.
+const KIND_LABEL = {
+  auto: "runs automatically: review before you install or open the folder",
+  approval: "turns off a safety default: check that each entry is expected",
+  source: "changes where packages come from: check the host is yours",
+  pattern: "suspicious pattern, can be legitimate: read the code around it",
+  manual: "could not be checked automatically: read it by hand",
+};
+const EXPLAIN = [
+  [/ hook runs: /, "auto",
+    "npm, yarn and pnpm run this script on install without asking.",
+    "Read the script and every file it calls. If you must install, use --ignore-scripts in a throwaway container."],
+  [/VS Code task runs when the folder is opened/, "auto",
+    "VS Code can start this task as soon as the folder is trusted and opened.",
+    "Open the folder in Restricted Mode and read .vscode/tasks.json before you trust it."],
+  [/coding agent|MCP server|Codex config|Cursor worktree/, "auto",
+    "Your editor or coding agent starts this command when it loads the project.",
+    "Read the command first. Do not trust the folder in the editor or agent until you have."],
+  [/git hook|hooksPath|fsmonitor|program that git runs|alias or helper|filter or diff driver|Husky|lefthook|simple-git-hooks/, "auto",
+    "git runs this program for you on normal commands such as status, commit or checkout.",
+    "Run git as: git -c core.hooksPath=/dev/null <command>, and read the hook or config line."],
+  [/allowBuilds|dangerouslyAllowAllBuilds|trustedDependencies|onlyBuiltDependencies|allow-git|approvedGitRepositories|ignore-scripts=true in a workspace/, "approval",
+    "The package manager blocks dependency install scripts by default; this setting lets them run.",
+    "Check that every package listed is one you expect to build. Remove the setting if unsure."],
+  [/npm 12 extension file|pnpm hook file|binding\.gyp|preload|yarnPath|yarn-path|Yarn plugin|plugins (loads|fetches)|Corepack|direnv|mise|devcontainer|initializeCommand|postCreate|postStart|onCreate|updateContent|postAttach/, "auto",
+    "The tool named here loads or runs this file as code, often even with scripts turned off.",
+    "Read the file before running that tool in this folder."],
+  [/makes npm|selects the (program|module) npm|node-options passes|ignore-scripts=false/, "auto",
+    "A project .npmrc changes which program npm runs, and npm reads it automatically in this folder.",
+    "Read the .npmrc line. Run npm from outside the repo or with a clean userconfig until you trust it."],
+  [/another registry|auth token|registry credentials|not on the npm registry|bypasses npm registry|local (file|link): dependency/, "source",
+    "Packages would come from somewhere other than the public npm registry, so they are not the ones you can look up.",
+    "Confirm the host or repo belongs to the company you are dealing with. Never add your own credentials."],
+  [/could not be parsed|too large to scan|too deeply nested/, "manual",
+    "The scanner could not read this file fully, so a problem could hide in it.",
+    "Open it in a plain text viewer and read it yourself."],
+  [/ hides /, "pattern",
+    "Editor settings hide files from view; legitimate for clutter, risky if they hide config that runs code.",
+    "List the folder with ls -la (or dir /a) and read the hidden files."],
+  [/runs shell commands|evaluates code|decodes base64|pipes a download|key, wallet or browser data|long encoded string/, "pattern",
+    "Common in malware, but also in build tools and tests.",
+    "Read the code around it and check whether an install hook or task above calls this file."],
+];
+const explainFor = (msg) => {
+  for (const [re, kind, why, next] of EXPLAIN) if (re.test(msg)) return { kind, why, next };
+  return { kind: "pattern", why: "This can run code or change what gets installed.", next: "Read the file and line named above before you continue." };
+};
+
 const flag = (file, msg) => {
   const rel = path.relative(root, file);
   findingsList.push({ file: rel, rule: msg, message: rel + ": " + msg });
   if (!jsonMode) {
     console.log("! " + safeText(rel) + ": " + safeText(msg));
+    if (explainMode) {
+      const e = explainFor(msg);
+      console.log("    Type: " + KIND_LABEL[e.kind]);
+      console.log("    Why:  " + e.why);
+      console.log("    Next: " + e.next);
+    }
   }
 };
 
@@ -963,6 +1019,8 @@ if (jsonMode) {
   if (findings) {
     console.log("\n" + findings + " finding(s). Read them before you run npm install or any git command.");
     console.log("Tip: git -c core.hooksPath=/dev/null <command> runs git without repo hooks.");
+    if (explainMode) console.log("One finding does not make a repo malicious, and no findings do not make it safe. Decide after reading the items above.");
+    else console.log("Run again with --explain for why each finding matters and what to do next.");
     if (!process.env.CI) console.log(STAR_LINE);
     process.exit(1);
   }

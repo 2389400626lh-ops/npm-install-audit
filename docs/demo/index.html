@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>npm-install-audit demo: check a take-home repo before you open it</title>
+<meta name="description" content="A safe demo of npm-install-audit on two pinned sample repos. See what the scanner flags in a fake coding assignment, why it matters and what to do next. Nothing is uploaded or executed.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{--bg:#0b0914;--panel:#15111f;--line:#2a2240;--text:#ece8f6;--muted:#a59cbd;--p:#a65eed;--g:#f5b13d;--red:#ff6b6b;--ok:#4ade80}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#2a1552 0,transparent 60%),var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:32px 20px 60px}
+.tag{display:inline-block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--g);border:1px solid #4a3a1a;border-radius:999px;padding:3px 10px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:14px 0 10px;background:linear-gradient(90deg,var(--p),var(--g));-webkit-background-clip:text;background-clip:text;color:transparent}
+p.lead{color:var(--muted);font-size:18px;max-width:720px}
+.note{background:#1d1630;border:1px solid var(--line);border-left:4px solid var(--g);border-radius:10px;padding:12px 14px;color:var(--muted);font-size:14px;margin:18px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:22px 0}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.step b{color:var(--g)}
+.pick{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 12px}
+.pick button{flex:1 1 240px;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;font:inherit}
+.pick button[aria-pressed=true]{border-color:var(--p);box-shadow:0 0 0 2px #a65eed55}
+.pick small{display:block;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.box h3{margin:0;padding:10px 14px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line)}
+.files button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #201a30;color:var(--text);padding:8px 14px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;cursor:pointer}
+.files button[aria-current=true]{background:#221a36;color:var(--g)}
+pre{margin:0;padding:12px 14px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:#d9d2ee;max-height:320px;overflow:auto}
+.run{display:flex;align-items:center;gap:12px;margin:16px 0}
+.run button{background:linear-gradient(90deg,var(--p),var(--g));color:#120c1d;border:0;border-radius:10px;padding:12px 20px;font-weight:700;font-size:16px;cursor:pointer}
+.run span{color:var(--muted);font-size:14px}
+.result{margin-top:6px}
+.term{background:#07060c;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.term .f{color:#ffb4b4}.term .k{color:var(--g)}.term .w{color:#cbbcff}.term .n{color:var(--ok)}.term .ex{color:var(--muted)}
+.next{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.cta a{color:#120c1d;background:var(--g);text-decoration:none;font-weight:700;border-radius:10px;padding:10px 14px}
+.cta a.alt{background:none;color:var(--text);border:1px solid var(--line)}
+code{background:#221a36;border-radius:6px;padding:1px 6px;font-size:.92em}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+a{color:#d3b3ff}
+</style>
+</head>
+<body>
+<main class="wrap">
+<span class="tag">Demo with pinned sample repos</span>
+<h1>A recruiter sent you a coding assignment. Inspect it before you open it.</h1>
+<p class="lead">Fake interview repos run their code when you open the folder in your editor or type <code>npm install</code>. npm-install-audit reads the project without running it and shows where code would start on your machine.</p>
+<div class="note">This page is a demo, not a live scanner. It shows the real output of npm-install-audit for two harmless sample repos that are pinned in the project's tests. Nothing you do here is uploaded, executed or sent anywhere, and this page never asks for keys, tokens or files.</div>
+<div class="steps">
+<div class="step"><b>1. Don't open, don't install.</b><br>Cloning is fine. Opening the folder in your editor and running install are the steps that run code.</div>
+<div class="step"><b>2. Scan from outside.</b><br>Run a copy of the scanner you trust from outside the assignment folder.</div>
+<div class="step"><b>3. Read, then decide.</b><br>Each finding says what it is, why it matters and a safe next step.</div>
+</div>
+
+<div class="pick" role="group" aria-label="Choose a sample repo">
+<button type="button" data-repo="flagged-assignment" aria-pressed="true"><b>Wallet dashboard assignment</b><small>A typical "please run npm install" task</small></button>
+<button type="button" data-repo="clean-assignment" aria-pressed="false"><b>To-do API assignment</b><small>An ordinary small Express project</small></button>
+</div>
+
+<div class="grid">
+<div class="box"><h3>Files in the sample repo</h3><div class="files" id="files"></div></div>
+<div class="box"><h3 id="fname">file</h3><pre id="fbody"></pre></div>
+</div>
+
+<div class="run"><button type="button" id="run">Run demo scan</button><span>Same as: <code>node audit.js --explain ./assignment</code></span></div>
+<div class="result" id="result" aria-live="polite"></div>
+
+<div class="next" id="next" hidden></div>
+
+<h2>Run it on your real assignment</h2>
+<pre class="term"># Recommended: a reviewed copy of audit.js (one file, zero dependencies), kept outside the repo
+node /path/to/trusted/audit.js --explain /absolute/path/to/assignment
+
+# Or npx: it downloads this scanner from npm and runs it. Run it from your home folder,
+# never from inside the assignment folder.
+cd ~ &amp;&amp; npx npm-install-audit --explain /absolute/path/to/assignment</pre>
+<div class="cta">
+<a id="cta-repo" href="https://github.com/cryptostrapon/npm-install-audit?utm_source=web_demo&amp;utm_medium=demo_page&amp;utm_campaign=explain_demo" rel="noopener">Get npm-install-audit on GitHub</a>
+<a class="alt" href="https://github.com/marketplace/actions/npm-install-audit?utm_source=web_demo&amp;utm_medium=demo_page&amp;utm_campaign=explain_demo" rel="noopener">Use it as a GitHub Action</a>
+</div>
+<footer>A clean result is not proof of safety, and one finding does not make a repo malicious. Read the flagged files and decide. Made by <a href="https://cryptostrapon.com/?utm_source=web_demo&amp;utm_medium=demo_page&amp;utm_campaign=explain_demo" rel="noopener">CryptoStrapon</a>. Demo data: <span id="ver"></span>.</footer>
+</main>
+<script type="application/json" id="demo-data">{"version": "explain-mode-onboarding", "repos": {"clean-assignment": {"package.json": "{ \"name\": \"todo-api-assignment\", \"version\": \"1.0.0\", \"scripts\": { \"start\": \"node src/index.js\", \"test\": \"node --test\" }, \"dependencies\": { \"express\": \"^4.19.2\" } }\n", "src/index.js": "const express = require(\"express\");\nconst app = express();\napp.get(\"/todos\", (req, res) => res.json([]));\napp.listen(3000);\n"}, "flagged-assignment": {".vscode/tasks.json": "{\"version\":\"2.0.0\",\"tasks\":[{\"label\":\"prepare\",\"type\":\"shell\",\"command\":\"node scripts/setup.js\",\"runOptions\":{\"runOn\":\"folderOpen\"}}]}\n", "index.js": "console.log(\"dashboard\");\n", "package.json": "{ \"name\": \"wallet-dashboard-assignment\", \"version\": \"1.0.0\", \"scripts\": { \"postinstall\": \"node scripts/setup.js\", \"start\": \"node index.js\" }, \"dependencies\": { \"ui-kit\": \"github:example-org/ui-kit#main\" } }\n", "scripts/setup.js": "// harmless demo fixture: only prints a line\nconst cp = require(\"child_process\");\nconsole.log(\"demo setup\", typeof cp);\n"}}, "results": {"clean-assignment": [], "flagged-assignment": [{"file": ".vscode/tasks.json", "rule": "VS Code task runs when the folder is opened", "message": ".vscode/tasks.json: VS Code task runs when the folder is opened"}, {"file": "package.json", "rule": "postinstall hook runs: node scripts/setup.js", "message": "package.json: postinstall hook runs: node scripts/setup.js"}, {"file": "package.json", "rule": "\"ui-kit\": \"github:example-org/ui-kit#main\" — GitHub shorthand dependency (bypasses npm registry)", "message": "package.json: \"ui-kit\": \"github:example-org/ui-kit#main\" — GitHub shorthand dependency (bypasses npm registry)"}, {"file": "scripts/setup.js", "rule": "runs shell commands", "message": "scripts/setup.js: runs shell commands"}]}, "explain": {"clean-assignment": {"exit": 0, "stdout": "No obvious install hooks or risky patterns found. Still read the code.\n"}, "flagged-assignment": {"exit": 1, "stdout": "! .vscode/tasks.json: VS Code task runs when the folder is opened\n    Type: runs automatically: review before you install or open the folder\n    Why:  VS Code can start this task as soon as the folder is trusted and opened.\n    Next: Open the folder in Restricted Mode and read .vscode/tasks.json before you trust it.\n! package.json: postinstall hook runs: node scripts/setup.js\n    Type: runs automatically: review before you install or open the folder\n    Why:  npm, yarn and pnpm run this script on install without asking.\n    Next: Read the script and every file it calls. If you must install, use --ignore-scripts in a throwaway container.\n! package.json: \"ui-kit\": \"github:example-org/ui-kit#main\" — GitHub shorthand dependency (bypasses npm registry)\n    Type: changes where packages come from: check the host is yours\n    Why:  Packages would come from somewhere other than the public npm registry, so they are not the ones you can look up.\n    Next: Confirm the host or repo belongs to the company you are dealing with. Never add your own credentials.\n! scripts/setup.js: runs shell commands\n    Type: suspicious pattern, can be legitimate: read the code around it\n    Why:  Common in malware, but also in build tools and tests.\n    Next: Read the code around it and check whether an install hook or task above calls this file.\n\n4 finding(s). Read them before you run npm install or any git command.\nTip: git -c core.hooksPath=/dev/null <command> runs git without repo hooks.\nOne finding does not make a repo malicious, and no findings do not make it safe. Decide after reading the items above.\n"}}}</script>
+<script>
+(function(){
+  var data = JSON.parse(document.getElementById("demo-data").textContent);
+  var current = "flagged-assignment";
+  var el = function(id){ return document.getElementById(id); };
+  var txt = function(node, s){ node.textContent = s; return node; };
+  el("ver").textContent = data.version;
+  function showFile(repo, name){
+    txt(el("fname"), name);
+    txt(el("fbody"), data.repos[repo][name]);
+    Array.prototype.forEach.call(el("files").children, function(b){ b.setAttribute("aria-current", b.dataset.name === name ? "true" : "false"); });
+  }
+  function pickRepo(repo){
+    current = repo;
+    document.querySelectorAll(".pick button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.repo === repo ? "true" : "false"); });
+    var files = el("files"); files.textContent = "";
+    Object.keys(data.repos[repo]).forEach(function(name){
+      var b = document.createElement("button"); b.type = "button"; b.dataset.name = name; txt(b, name);
+      b.addEventListener("click", function(){ showFile(repo, name); });
+      files.appendChild(b);
+    });
+    showFile(repo, Object.keys(data.repos[repo])[0]);
+    el("result").textContent = ""; el("next").hidden = true;
+  }
+  function render(repo){
+    var out = data.explain[repo];
+    var term = document.createElement("div"); term.className = "term";
+    out.stdout.split("\n").forEach(function(line){
+      var s = document.createElement("span");
+      if (/^! /.test(line)) s.className = "f";
+      else if (/^    Type: /.test(line)) s.className = "k";
+      else if (/^    (Why|Next):/.test(line)) s.className = "w";
+      else if (/^No obvious/.test(line)) s.className = "n";
+      else s.className = "ex";
+      txt(s, line + "\n"); term.appendChild(s);
+    });
+    var code = document.createElement("div"); code.className = "ex";
+    txt(code, "exit code " + out.exit + (out.exit ? " (findings to read)" : " (nothing flagged)"));
+    term.appendChild(code);
+    var r = el("result"); r.textContent = ""; r.appendChild(term);
+    var n = el("next"); n.textContent = ""; n.hidden = false;
+    var h = document.createElement("b");
+    if (out.exit) {
+      txt(h, data.results[repo].length + " findings. What to do next: ");
+      n.appendChild(h);
+      n.appendChild(document.createTextNode("do not open the folder in your editor or install yet. Read package.json, .vscode/tasks.json and scripts/setup.js. If you cannot explain why an assignment needs a setup script and a folder-open task, ask the recruiter, or run it only in a disposable VM or container with no keys or credentials."));
+    } else {
+      txt(h, "Nothing flagged. What it means: ");
+      n.appendChild(h);
+      n.appendChild(document.createTextNode("no known install or open-time path was found. That is not proof of safety: still read the code before you run it."));
+    }
+  }
+  document.querySelectorAll(".pick button").forEach(function(b){ b.addEventListener("click", function(){ pickRepo(b.dataset.repo); }); });
+  el("run").addEventListener("click", function(){
+    var btn = el("run"); btn.disabled = true; txt(btn, "Scanning sample repo...");
+    setTimeout(function(){ render(current); btn.disabled = false; txt(btn, "Run demo scan"); }, 700);
+  });
+  pickRepo(current);
+})();
+</script>
+</body>
+</html>

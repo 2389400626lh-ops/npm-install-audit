@@ -4,6 +4,46 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/cryptostrapon/npm-install-audit/main/docs/assets/repository-cover.png" alt="Before npm install, inspect the repo. Read-only checks with zero dependencies. A clean scan is not proof of safety." width="100%"></p>
 
+## A recruiter sent you a coding assignment
+
+Before you open it in your editor or run `npm install`, inspect it. See it first on two harmless sample repos in the [safe online demo](https://cryptostrapon.github.io/npm-install-audit/demo/?utm_source=github&utm_medium=readme&utm_campaign=web_demo) (nothing is uploaded or run). Fake interview repos are built so that one of those two steps runs their code on your machine, with access to your SSH keys, cloud credentials and wallet files.
+
+1. **Do not open the folder in your editor yet and do not install.** Cloning is fine; opening and installing are the steps that run code.
+2. **Scan it from outside the folder** with a copy of the scanner you trust:
+
+   ```sh
+   # Option A, reviewed standalone scanner (recommended): one file, zero dependencies.
+   # Download audit.js from a release you have checked, keep it outside the repo, then:
+   node /path/to/trusted/audit.js --explain /absolute/path/to/assignment
+
+   # Option B, npx: downloads this scanner from npm and runs it.
+   # Run it from your home folder, never from inside the assignment folder.
+   cd ~ && npx npm-install-audit@1.11.0 --explain /absolute/path/to/assignment
+   ```
+
+3. **Read what it says and decide.** `--explain` tells you, for each finding, where it is, why it matters and a safe next step.
+
+A clean result looks like this. It means no known install or open-time path was found, not that the repo is safe:
+
+```text
+No obvious install hooks or risky patterns found. Still read the code.
+```
+
+A flagged result looks like this (exit code 1):
+
+```text
+! .vscode/tasks.json: VS Code task runs when the folder is opened
+    Type: runs automatically: review before you install or open the folder
+    Why:  VS Code can start this task as soon as the folder is trusted and opened.
+    Next: Open the folder in Restricted Mode and read .vscode/tasks.json before you trust it.
+! package.json: postinstall hook runs: node setup.js
+    Type: runs automatically: review before you install or open the folder
+    Why:  npm, yarn and pnpm run this script on install without asking.
+    Next: Read the script and every file it calls. If you must install, use --ignore-scripts in a throwaway container.
+```
+
+What to do next: read every flagged file before anything else. If a hook or task calls a script you cannot explain, ask the recruiter why the assignment needs it, or run it only in a disposable VM or container with no keys or credentials. One finding does not make a repo malicious; no findings do not make it safe.
+
 A small Node script to run **before** `npm install` on a repo you did not write: a take-home test from a recruiter, a "quick look" project from a stranger, an unknown clone.
 
 If it saves you from a bad repo, a star on GitHub helps other people find it.
@@ -67,7 +107,7 @@ cd /path/to/trusted-tools/npm-install-audit
 node ./audit.js /absolute/path/to/take-home-task
 ```
 
-Add `--json` for machine-readable array output, or `--json --summary` to wrap findings in `{ "findings": [...], "count": N, "version": "..." }` without changing exit codes.
+Add `--explain` for a plain-language note under each finding (type, why it matters, next step; human output only). Add `--json` for machine-readable array output, or `--json --summary` to wrap findings in `{ "findings": [...], "count": N, "version": "..." }` without changing exit codes.
 
 No dependency installation is needed for that standalone command. Review the
 scanner before trusting it; scanning is not a substitute for isolation.
@@ -199,6 +239,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
+- **Unreleased:** opt-in `--explain` mode: under each finding, its type (runs automatically, turns off a safety default, changes where packages come from, suspicious pattern, needs a manual read), why it matters and a safe next step. Detection, `--json`, `--json --summary` and exit codes are unchanged. README now starts from the take-home assignment situation. Safe online demo on two pinned sample repos (`docs/demo/`), checked against the scanner in `selftest.js`.
 - **1.11.0:** flags pnpm settings that approve dependency build scripts (`dangerouslyAllowAllBuilds`, `allowBuilds`, legacy `onlyBuiltDependencies`), with credentials in `allowBuilds` keys masked (#71, thanks @MohammedAmin67); `files.exclude` and `search.exclude` patterns in `.vscode/settings.json` that hide checked config (#73, #78, thanks @haseemajaz); `prepublish` scripts and a root `binding.gyp` that triggers an implicit `node-gyp rebuild` (#9, #82), Cursor worktree setup commands in `.cursor/worktrees.json` (#67, #79), hook commands for Gemini CLI, Codex, Cursor and Copilot (#68, #80), VS Code tasks in subfolders, `.code-workspace` files and nested editor configs (#69, #81), and an opt-in `--json --summary` output (#8, #83), thanks @2389400626lh-ops. Printed findings now escape terminal control and bidi characters, so a repo cannot erase or fake lines in your terminal; `--json` keeps raw values (#84). The README says npm 12 extension files run even with `--ignore-scripts` (#74), the Action writes a short job summary (#77), and there is a pre-open prompt for coding agents in `docs/agent-pre-open-check.md`.
 - **1.10.0:** flags Claude Code hook commands in `.claude/settings.json` and `.claude/settings.local.json`, printing only the event and the command name and skipping `NAME=value` assignments, quoted ones included (#62, #63, thanks @Furox-Art); flags npm `allow-git` in `.npmrc` (unless `none`) and Yarn `approvedGitRepositories` in `.yarnrc.yml`, with credentials in URLs masked (#40, #54, thanks @ryzetv7505). ESLint now runs in CI (#48), and the publish workflow is pinned to commit SHAs on Node 24.
 - **1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy), non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix), `.npmrc` `git`, `browser` or `editor` set to a file inside the project (#38, #55, thanks @Beehtrix), git hooks set up by Husky, lefthook and simple-git-hooks (#50, #52, thanks @victorvlr), MCP server commands in `.cursor/mcp.json`, `.vscode/mcp.json` and `mcp.json` (#44, #53, thanks @victorvlr), Yarn `plugins` in `.yarnrc.yml` (#37, #56, thanks @Beehtrix), and mise `[hooks]` and `_.source` / `_.file` under `[env]` (#49, #51, thanks @MD-IRFAN-RAJ).
