@@ -43,6 +43,8 @@ You got a take-home test from a recruiter, or a stranger asked you to "just run 
 npx npm-install-audit@1.11.0 /path/to/repo
 ```
 
+![npm-install-audit 1.11.0 flagging seven places a take-home repo can run code before install](https://raw.githubusercontent.com/cryptostrapon/npm-install-audit/main/docs/demo.gif)
+
 ### Try it without installing dependencies
 
 From a trusted checkout of this repository, run the built-in demo check with Node 18 or newer:
