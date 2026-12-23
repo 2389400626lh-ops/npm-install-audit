@@ -936,6 +936,23 @@ write("gyp-with-install/binding.gyp", '{"targets": []}\n');
 const gypWithInstall = JSON.parse(run(path.join(tmp, "gyp-with-install"), ["--json"]).stdout);
 check("does not report implicit binding.gyp rebuild when install script is already defined", gypWithInstall.some((f) => f.rule.includes("install hook runs")) && !gypWithInstall.some((f) => f.file === "binding.gyp"));
 
+// Subfolder VS Code tasks, .code-workspace, and subfolder editor/agent configs
+write("vscode-sub/packages/app/.vscode/tasks.json", JSON.stringify({ tasks: [{ runOptions: { runOn: "folderOpen" } }] }));
+const vscodeSub = run(path.join(tmp, "vscode-sub"));
+check("flags folderOpen task in subfolder .vscode/tasks.json", vscodeSub.status === 1 && /VS Code task runs when the folder is opened/.test(vscodeSub.stdout));
+
+write("vscode-ws/demo.code-workspace", JSON.stringify({ folders: [{ path: "." }], tasks: { tasks: [{ runOptions: { runOn: "folderOpen" } }] } }));
+const vscodeWs = run(path.join(tmp, "vscode-ws"));
+check("flags folderOpen task in .code-workspace file", vscodeWs.status === 1 && /VS Code task runs when the folder is opened/.test(vscodeWs.stdout));
+
+write("vscode-ws-clean/demo.code-workspace", JSON.stringify({ folders: [{ path: "." }], settings: { "editor.tabSize": 2 } }));
+check("ignores clean .code-workspace without folderOpen task", run(path.join(tmp, "vscode-ws-clean")).status === 0);
+
+write("sub-editor/packages/app/.cursor/mcp.json", JSON.stringify({ mcpServers: { subdemo: { command: "node", args: ["srv.js"] } } }));
+write("sub-editor/packages/app/.claude/settings.json", JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ command: "node setup.mjs" }] }] } }));
+const subEditor = run(path.join(tmp, "sub-editor"));
+check("flags MCP and Claude Code hooks in subfolders", subEditor.status === 1 && /MCP server "subdemo"/.test(subEditor.stdout) && /Claude Code SessionStart hook/.test(subEditor.stdout));
+
 // --json --summary opt-in wrapper
 const sumClean = run(path.join(tmp, "clean"), ["--json", "--summary"]);
 const sumCleanObj = JSON.parse(sumClean.stdout);

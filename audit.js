@@ -853,30 +853,16 @@ function checkCodexConfig(file) {
   }
 }
 
-function checkEditorConfig(dir) {
-  checkEditorExcludes(dir);
-  const tasks = path.join(dir, ".vscode", "tasks.json");
-  let text = "";
+function checkVscodeTasks(file) {
+  let text;
   try {
-    text = fs.readFileSync(tasks, "utf8");
-    if (/"runOn"\s*:\s*"folderOpen"/.test(text)) flag(tasks, "VS Code task runs when the folder is opened");
-  } catch {}
-
-  const mcpFiles = [
-    path.join(dir, ".cursor", "mcp.json"),
-    path.join(dir, ".vscode", "mcp.json"),
-    path.join(dir, "mcp.json"),
-  ];
-  for (const file of mcpFiles) {
-    checkMcpConfig(file);
+    text = readSmall(file, 2e5);
+  } catch {
+    return;
   }
-
-  const claudeFiles = [
-    path.join(dir, ".claude", "settings.json"),
-    path.join(dir, ".claude", "settings.local.json"),
-  ];
-  for (const file of claudeFiles) {
-    checkClaudeSettings(file);
+  if (text === null) return;
+  if (/"runOn"\s*:\s*"folderOpen"/.test(text)) {
+    flag(file, "VS Code task runs when the folder is opened");
   }
 }
 
@@ -939,6 +925,9 @@ function walk(dir, depth) {
     if (e.name === "pnpm-workspace.yaml") checkPnpmWorkspace(p);
     if (e.name === "mise.toml" || e.name === ".mise.toml") checkMise(p);
     const parentDir = relDirParts[relDirParts.length - 1];
+    if ((e.name === "tasks.json" && parentDir === ".vscode") || e.name.endsWith(".code-workspace")) checkVscodeTasks(p);
+    if (e.name === "mcp.json") checkMcpConfig(p);
+    if (parentDir === ".claude" && (e.name === "settings.json" || e.name === "settings.local.json")) checkClaudeSettings(p);
     const grandParentDir = relDirParts[relDirParts.length - 2];
     if (parentDir === ".cursor" && e.name === "worktrees.json") checkCursorWorktrees(p);
     if (parentDir === ".gemini" && e.name === "settings.json") checkAgentHooksJson(p, "Gemini CLI");
@@ -957,7 +946,7 @@ function walk(dir, depth) {
 }
 
 checkGit(root);
-checkEditorConfig(root);
+checkEditorExcludes(root);
 walk(root, 0);
 
 // Shown once at the end of the human-readable report, never in --json output or in CI logs.
