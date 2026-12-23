@@ -26,7 +26,7 @@ function readSmall(file, max) {
   }
 }
 
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 if (process.argv.includes("--version")) { console.log("npm-install-audit " + VERSION); process.exit(0); }
 
 const args = process.argv.slice(2);

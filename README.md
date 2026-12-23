@@ -20,7 +20,7 @@ No dependencies. No network. Read only. Tested on Linux, Windows and macOS with 
 
 The name is literal: audit the install path of an unfamiliar repo before you run npm install.
 
-**Latest release, 1.10.0:** two new checks from outside contributors: Claude Code hook commands in `.claude/settings.json` and `.claude/settings.local.json`, and npm `allow-git` and Yarn `approvedGitRepositories` that let git dependencies through (thanks @Furox-Art and @ryzetv7505). Every version is in the [changelog](#changelog).
+**Latest release, 1.11.0:** pnpm build-script approvals, agent hooks for Gemini CLI, Codex, Cursor and Copilot, VS Code tasks in subfolders and `.code-workspace` files, Cursor worktree setup commands, `prepublish` and implicit `binding.gyp` builds, and editor settings that hide config files, from outside contributors (thanks @MohammedAmin67, @haseemajaz and @2389400626lh-ops), plus `--json --summary` and safe terminal output. Every version is in the [changelog](#changelog).
 
 We also contributed a manual checklist for this situation to the [OWASP NPM Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/NPM_Security_Cheat_Sheet.html): the section "Inspecting a project you did not write" ([#2908](https://github.com/OWASP/CheatSheetSeries/pull/2908)), and a note that `--ignore-scripts` does not stop a git dependency's `prepare` script on npm 10 ([#3116](https://github.com/OWASP/CheatSheetSeries/pull/3116)).
 
@@ -40,7 +40,7 @@ You got a take-home test from a recruiter, or a stranger asked you to "just run 
 ## Quick start
 
 ```sh
-npx npm-install-audit@1.10.0 /path/to/repo
+npx npm-install-audit@1.11.0 /path/to/repo
 ```
 
 ### Try it without installing dependencies
@@ -73,7 +73,7 @@ scanner before trusting it; scanning is not a substitute for isolation.
 If you choose the npm package instead, run this from a trusted directory too:
 
 ```sh
-npx npm-install-audit@1.10.0 /absolute/path/to/take-home-task
+npx npm-install-audit@1.11.0 /absolute/path/to/take-home-task
 ```
 
 Unlike the standalone scan, `npx` may download and execute the scanner package.
@@ -87,7 +87,7 @@ for a short review workflow you can share with a colleague or hiring team.
 In GitHub Actions, add one step after checkout and before any install step (details in [GitHub Action](#github-action)):
 
 ```yaml
-- uses: cryptostrapon/npm-install-audit@v1.10.0
+- uses: cryptostrapon/npm-install-audit@v1.11.0
 ```
 
 Or without npm, as a single file:
@@ -138,7 +138,7 @@ Run the same check in a workflow, for example on a pull request from someone you
 
 ```yaml
 - uses: actions/checkout@v5
-- uses: cryptostrapon/npm-install-audit@v1.10.0
+- uses: cryptostrapon/npm-install-audit@v1.11.0
   with:
     path: .                  # folder to check
     fail-on-findings: true   # set to false to only report
@@ -197,6 +197,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 ## Changelog
 
+- **1.11.0:** flags pnpm settings that approve dependency build scripts (`dangerouslyAllowAllBuilds`, `allowBuilds`, legacy `onlyBuiltDependencies`), with credentials in `allowBuilds` keys masked (#71, thanks @MohammedAmin67); `files.exclude` and `search.exclude` patterns in `.vscode/settings.json` that hide checked config (#73, #78, thanks @haseemajaz); `prepublish` scripts and a root `binding.gyp` that triggers an implicit `node-gyp rebuild` (#9, #82), Cursor worktree setup commands in `.cursor/worktrees.json` (#67, #79), hook commands for Gemini CLI, Codex, Cursor and Copilot (#68, #80), VS Code tasks in subfolders, `.code-workspace` files and nested editor configs (#69, #81), and an opt-in `--json --summary` output (#8, #83), thanks @2389400626lh-ops. Printed findings now escape terminal control and bidi characters, so a repo cannot erase or fake lines in your terminal; `--json` keeps raw values (#84). The README says npm 12 extension files run even with `--ignore-scripts` (#74), the Action writes a short job summary (#77), and there is a pre-open prompt for coding agents in `docs/agent-pre-open-check.md`.
 - **1.10.0:** flags Claude Code hook commands in `.claude/settings.json` and `.claude/settings.local.json`, printing only the event and the command name and skipping `NAME=value` assignments, quoted ones included (#62, #63, thanks @Furox-Art); flags npm `allow-git` in `.npmrc` (unless `none`) and Yarn `approvedGitRepositories` in `.yarnrc.yml`, with credentials in URLs masked (#40, #54, thanks @ryzetv7505). ESLint now runs in CI (#48), and the publish workflow is pinned to commit SHAs on Node 24.
 - **1.9.0:** flags a Corepack `packageManager` that points at a URL or `file:` path (#43, #46, thanks @NikolasPavlouCy), non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json` (#47, thanks @Beehtrix), `.npmrc` `git`, `browser` or `editor` set to a file inside the project (#38, #55, thanks @Beehtrix), git hooks set up by Husky, lefthook and simple-git-hooks (#50, #52, thanks @victorvlr), MCP server commands in `.cursor/mcp.json`, `.vscode/mcp.json` and `mcp.json` (#44, #53, thanks @victorvlr), Yarn `plugins` in `.yarnrc.yml` (#37, #56, thanks @Beehtrix), and mise `[hooks]` and `_.source` / `_.file` under `[env]` (#49, #51, thanks @MD-IRFAN-RAJ).
 - **1.8.0:** flags `.envrc` files run by direnv (#39, #41, thanks @NikolasPavlouCy) and non-registry dependency specs in npm `overrides`, Yarn `resolutions` and `pnpm.overrides`, including nested entries (#42, #45, thanks @haseemajaz).
@@ -259,12 +260,21 @@ Thank you to everyone who added a check:
 | <a href="https://github.com/ayushdwivedi-stack"><img src="https://github.com/ayushdwivedi-stack.png?size=48" width="48" alt="@ayushdwivedi-stack"></a> | [@ayushdwivedi-stack](https://github.com/ayushdwivedi-stack): TypeScript scanning, `--json` and non-registry dependencies (1.2.0) |
 | <a href="https://github.com/Doomguy-BFG9000"><img src="https://github.com/Doomguy-BFG9000.png?size=48" width="48" alt="@Doomguy-BFG9000"></a> | [@Doomguy-BFG9000](https://github.com/Doomguy-BFG9000): pnpm hook files, Yarn binaries and risky `.npmrc` settings (1.4.0) |
 | <a href="https://github.com/NikolasPavlouCy"><img src="https://github.com/NikolasPavlouCy.png?size=48" width="48" alt="@NikolasPavlouCy"></a> | [@NikolasPavlouCy](https://github.com/NikolasPavlouCy): `.envrc` files run by direnv (1.8.0); a `packageManager` field that points Corepack at a URL or `file:` path (1.9.0) |
-| <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0) |
+| <a href="https://github.com/haseemajaz"><img src="https://github.com/haseemajaz.png?size=48" width="48" alt="@haseemajaz"></a> | [@haseemajaz](https://github.com/haseemajaz): non-registry specs in `overrides`, `resolutions` and `pnpm.overrides` (1.8.0); editor exclude patterns that hide config (1.11.0) |
 | <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): non-registry `resolved` URLs in `package-lock.json` and `npm-shrinkwrap.json`; `.npmrc` `git`, `browser` and `editor` pointing into the project; Yarn plugins in `.yarnrc.yml` (1.9.0) |
 | <a href="https://github.com/victorvlr"><img src="https://github.com/victorvlr.png?size=48" width="48" alt="@victorvlr"></a> | [@victorvlr](https://github.com/victorvlr): git hook managers (Husky, lefthook, simple-git-hooks) and MCP server commands in editor config (1.9.0) |
 | <a href="https://github.com/MD-IRFAN-RAJ"><img src="https://github.com/MD-IRFAN-RAJ.png?size=48" width="48" alt="@MD-IRFAN-RAJ"></a> | [@MD-IRFAN-RAJ](https://github.com/MD-IRFAN-RAJ): mise configurations that run hooks or source files (1.9.0) |
 | <a href="https://github.com/Furox-Art"><img src="https://github.com/Furox-Art.png?size=48" width="48" alt="@Furox-Art"></a> | [@Furox-Art](https://github.com/Furox-Art): Claude Code hook commands in `.claude` settings (1.10.0) |
 | <a href="https://github.com/ryzetv7505"><img src="https://github.com/ryzetv7505.png?size=48" width="48" alt="@ryzetv7505"></a> | [@ryzetv7505](https://github.com/ryzetv7505): npm `allow-git` and Yarn `approvedGitRepositories` (1.10.0) |
+| <a href="https://github.com/MohammedAmin67"><img src="https://github.com/MohammedAmin67.png?size=48" width="48" alt="@MohammedAmin67"></a> | [@MohammedAmin67](https://github.com/MohammedAmin67): pnpm build-script approval settings (1.11.0) |
+| <a href="https://github.com/2389400626lh-ops"><img src="https://github.com/2389400626lh-ops.png?size=48" width="48" alt="@2389400626lh-ops"></a> | [@2389400626lh-ops](https://github.com/2389400626lh-ops): `prepublish` and implicit `binding.gyp` builds, Cursor worktree commands, Gemini CLI, Codex, Cursor and Copilot hooks, nested VS Code tasks and `.code-workspace` files, `--json --summary` (1.11.0) |
+
+Thank you as well to those who worked on the same checks in their own pull requests, where another implementation was merged:
+
+| | |
+|---|---|
+| <a href="https://github.com/kartikbhai23"><img src="https://github.com/kartikbhai23.png?size=48" width="48" alt="@kartikbhai23"></a> | [@kartikbhai23](https://github.com/kartikbhai23): npm 12 `allowScripts` and pnpm `allowBuilds` checks (#60, #61), 1.11.0 |
+| <a href="https://github.com/Beehtrix"><img src="https://github.com/Beehtrix.png?size=48" width="48" alt="@Beehtrix"></a> | [@Beehtrix](https://github.com/Beehtrix): pnpm build-script approvals (#66), 1.11.0 |
 
 
 
