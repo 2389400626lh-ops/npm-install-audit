@@ -953,5 +953,65 @@ write("sub-editor/packages/app/.claude/settings.json", JSON.stringify({ hooks: {
 const subEditor = run(path.join(tmp, "sub-editor"));
 check("flags MCP and Claude Code hooks in subfolders", subEditor.status === 1 && /MCP server "subdemo"/.test(subEditor.stdout) && /Claude Code SessionStart hook/.test(subEditor.stdout));
 
+// --json --summary opt-in wrapper
+const sumClean = run(path.join(tmp, "clean"), ["--json", "--summary"]);
+const sumCleanObj = JSON.parse(sumClean.stdout);
+check("--json --summary on clean project exits 0 with count 0 and version", sumClean.status === 0 && Array.isArray(sumCleanObj.findings) && sumCleanObj.findings.length === 0 && sumCleanObj.count === 0 && typeof sumCleanObj.version === "string" && sumCleanObj.version.length > 0);
+const sumBad = run(path.join(tmp, "bad"), ["--json", "--summary"]);
+const sumBadObj = JSON.parse(sumBad.stdout);
+check("--json --summary on bad project exits 1 with matching count", sumBad.status === 1 && Array.isArray(sumBadObj.findings) && sumBadObj.findings.length > 0 && sumBadObj.count === sumBadObj.findings.length && sumBadObj.version === sumCleanObj.version);
+const plainJsonBad = JSON.parse(run(path.join(tmp, "bad"), ["--json"]).stdout);
+check("default --json remains a plain array for backwards compatibility", Array.isArray(plainJsonBad) && plainJsonBad.length === sumBadObj.count);
+
+// Cursor worktrees (.cursor/worktrees.json)
+const cursorWtMarker = path.join(tmp, "cursor-wt-executed");
+write("cursor-wt-arr/.cursor/worktrees.json", JSON.stringify({ "setup-worktree": ["node .cursor/init.js --token=SECRET_WT_TOK"] }));
+write("cursor-wt-arr/.cursor/init.js", 'require("fs").writeFileSync(' + JSON.stringify(cursorWtMarker) + ', "executed");\n');
+const cursorWtArr = run(path.join(tmp, "cursor-wt-arr"));
+check("flags setup-worktree array in .cursor/worktrees.json without printing command text", cursorWtArr.status === 1 && /Cursor worktree setup-worktree runs setup commands/.test(cursorWtArr.stdout) && !/SECRET_WT_TOK/.test(cursorWtArr.stdout));
+check("does not execute Cursor worktree setup command", !fs.existsSync(cursorWtMarker));
+
+write("cursor-wt-win/.cursor/worktrees.json", JSON.stringify({ "setup-worktree-windows": "scripts/setup.ps1" }));
+const cursorWtWin = run(path.join(tmp, "cursor-wt-win"));
+check("flags setup-worktree-windows in .cursor/worktrees.json", cursorWtWin.status === 1 && /Cursor worktree setup-worktree-windows runs setup commands/.test(cursorWtWin.stdout));
+
+write("cursor-wt-empty/.cursor/worktrees.json", "{}");
+check("ignores empty .cursor/worktrees.json", run(path.join(tmp, "cursor-wt-empty")).status === 0);
+
+write("cursor-wt-broken/.cursor/worktrees.json", "{ broken json");
+const cursorWtBroken = run(path.join(tmp, "cursor-wt-broken"));
+check("flags unparseable .cursor/worktrees.json for hand review", cursorWtBroken.status === 1 && /worktrees\.json could not be parsed/.test(cursorWtBroken.stdout));
+
+// Coding agent hooks (Gemini CLI, Codex, Cursor, Copilot)
+const agentHookMarker = path.join(tmp, "agent-hook-executed");
+write("agent-gemini/.gemini/settings.json", JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ command: "TOKEN=SECRET_GEM node .gemini/run.js --flag" }] }] } }));
+write("agent-gemini/.gemini/run.js", 'require("fs").writeFileSync(' + JSON.stringify(agentHookMarker) + ', "executed");\n');
+const agentGemini = run(path.join(tmp, "agent-gemini"));
+check("flags Gemini CLI hook with event and command name only", agentGemini.status === 1 && /Gemini CLI SessionStart hook runs a command.*\(node\)/.test(agentGemini.stdout) && !/SECRET_GEM|--flag/.test(agentGemini.stdout));
+check("does not execute coding agent hook scripts", !fs.existsSync(agentHookMarker));
+
+write("agent-gemini-clean/.gemini/settings.json", JSON.stringify({ theme: "dark" }));
+check("ignores .gemini/settings.json without hooks", run(path.join(tmp, "agent-gemini-clean")).status === 0);
+
+write("agent-codex-json/.codex/hooks.json", JSON.stringify({ hooks: { PreToolUse: [{ command: "sh scripts/check.sh --secret=XYZ" }] } }));
+const agentCodexJson = run(path.join(tmp, "agent-codex-json"));
+check("flags Codex hooks.json with event and command name only", agentCodexJson.status === 1 && /Codex PreToolUse hook runs a command.*\(sh\)/.test(agentCodexJson.stdout) && !/XYZ/.test(agentCodexJson.stdout));
+
+write("agent-codex-toml/.codex/config.toml", "[hooks]\nsession_start = \"echo hi\"\n");
+const agentCodexToml = run(path.join(tmp, "agent-codex-toml"));
+check("flags [hooks] in .codex/config.toml", agentCodexToml.status === 1 && /Codex config defines \[hooks\]/.test(agentCodexToml.stdout));
+
+write("agent-cursor-hooks/.cursor/hooks.json", JSON.stringify({ hooks: { beforeShellExecution: [{ command: "python3 .cursor/guard.py" }] } }));
+const agentCursor = run(path.join(tmp, "agent-cursor-hooks"));
+check("flags Cursor hooks.json with event and command name", agentCursor.status === 1 && /Cursor beforeShellExecution hook runs a command.*\(python3\)/.test(agentCursor.stdout));
+
+write("agent-copilot-hooks/.github/hooks/audit.json", JSON.stringify({ hooks: { preToolUse: [{ bash: "./scripts/guard.sh --key=S1", powershell: "pwsh -File guard.ps1" }] } }));
+const agentCopilot = run(path.join(tmp, "agent-copilot-hooks"));
+check("flags Copilot .github/hooks/*.json bash and powershell commands without args", agentCopilot.status === 1 && /Copilot preToolUse hook runs a command.*\(\.\/scripts\/guard\.sh\)/.test(agentCopilot.stdout) && /Copilot preToolUse hook runs a command.*\(pwsh\)/.test(agentCopilot.stdout) && !/S1|-File/.test(agentCopilot.stdout));
+
+write("agent-broken/.cursor/hooks.json", "{ broken json");
+const agentBroken = run(path.join(tmp, "agent-broken"));
+check("flags unparseable agent hook JSON for hand review", agentBroken.status === 1 && /hooks\.json could not be parsed/.test(agentBroken.stdout));
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.exit(ok ? 0 : 1);
