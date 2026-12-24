@@ -982,7 +982,7 @@ function walk(dir, depth) {
     if (e.name === "mise.toml" || e.name === ".mise.toml") checkMise(p);
     const parentDir = relDirParts[relDirParts.length - 1];
     if ((e.name === "tasks.json" && parentDir === ".vscode") || e.name.endsWith(".code-workspace")) checkVscodeTasks(p);
-    if (e.name === "mcp.json") checkMcpConfig(p);
+    if (e.name === "mcp.json" || e.name === ".mcp.json") checkMcpConfig(p);
     if (parentDir === ".claude" && (e.name === "settings.json" || e.name === "settings.local.json")) checkClaudeSettings(p);
     const grandParentDir = relDirParts[relDirParts.length - 2];
     if (parentDir === ".cursor" && e.name === "worktrees.json") checkCursorWorktrees(p);

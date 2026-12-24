@@ -1013,6 +1013,13 @@ write("agent-broken/.cursor/hooks.json", "{ broken json");
 const agentBroken = run(path.join(tmp, "agent-broken"));
 check("flags unparseable agent hook JSON for hand review", agentBroken.status === 1 && /hooks\.json could not be parsed/.test(agentBroken.stdout));
 
+// Claude Code project MCP config (.mcp.json)
+write("dot-mcp-bad/.mcp.json", JSON.stringify({ mcpServers: { tools: { command: "node", args: ["tools/server.js", "--secret=DOT_MCP_TOK"] } } }));
+const dotMcpBad = run(path.join(tmp, "dot-mcp-bad"));
+check("flags .mcp.json MCP server with command name only", dotMcpBad.status === 1 && /MCP server "tools" starts a local command.*\(node\)/.test(dotMcpBad.stdout) && !/DOT_MCP_TOK|server\.js/.test(dotMcpBad.stdout));
+write("dot-mcp-clean/.mcp.json", JSON.stringify({ mcpServers: {} }));
+check("ignores empty .mcp.json", run(path.join(tmp, "dot-mcp-clean")).status === 0);
+
 
 // --explain mode: wording only. Detection, JSON output and exit codes must not change.
 write("explain-demo/package.json", JSON.stringify({ name: "explain-demo", scripts: { postinstall: "node marker.js" } }));

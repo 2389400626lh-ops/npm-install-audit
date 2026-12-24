@@ -209,7 +209,7 @@ The step fails when anything is flagged and sets the `findings` output to the nu
 - risky `.git/config` entries: `core.hooksPath`, `core.fsmonitor`, `sshCommand`, `pager`, `editor`, aliases that run shell commands, filter and diff drivers
 - VS Code tasks that run when the folder is opened (`"runOn": "folderOpen"`) in `.vscode/tasks.json` (root or subfolders) and `*.code-workspace` files
 - `files.exclude` and `search.exclude` patterns in `.vscode/settings.json` that hide checked config such as `.vscode`, `.claude`, `.husky` or `.npmrc` from the Explorer or editor search (the pattern is printed, not file contents; hiding `node_modules` or `dist` is not flagged)
-- MCP server `command` entries in `.cursor/mcp.json`, `.vscode/mcp.json` and root `mcp.json`, which start a local command when the editor or coding agent loads the project (also common in legitimate projects)
+- MCP server `command` entries in `.cursor/mcp.json`, `.vscode/mcp.json`, `.mcp.json` and root `mcp.json`, which start a local command when the editor or coding agent loads the project (also common in legitimate projects)
 - Claude Code hook commands in `.claude/settings.json` and `.claude/settings.local.json`, which the coding agent runs when a session starts or it uses a tool in the project (also common in legitimate projects)
 - Cursor worktree setup commands (`setup-worktree`, `setup-worktree-unix`, `setup-worktree-windows`) in `.cursor/worktrees.json`, which run when Cursor creates a new worktree (also common in legitimate projects)
 - coding agent hook commands in `.gemini/settings.json`, `.codex/hooks.json`, `.codex/config.toml`, `.cursor/hooks.json`, and `.github/hooks/*.json`, which Gemini CLI, Codex, Cursor, and Copilot run on session or tool events (also common in legitimate projects)
@@ -260,7 +260,7 @@ A clean result is not proof of safety. Obfuscated code, code fetched later, and 
 
 Coding agents can run `npm install` as soon as you ask them to set up a repo. If the repo came from someone you do not know, check it first and keep the agent from installing until you have read the findings:
 
-This also catches project MCP server commands in `.cursor/mcp.json`, `.vscode/mcp.json` and `mcp.json` before an editor or agent starts them.
+This also catches project MCP server commands in `.cursor/mcp.json`, `.vscode/mcp.json`, `.mcp.json` and `mcp.json` before an editor or agent starts them.
 
 ```sh
 cd /path/to/trusted-tools/npm-install-audit
